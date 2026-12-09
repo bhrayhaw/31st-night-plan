@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>31st Night Venue Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* View-only copy of the 31st Night site plan: the seating map and the 3D walk-through, nothing to edit.
+   Same look as the planner: stone ground, black ink, brick accent, Schibsted Grotesk. */
+:root{color-scheme:light;--bg:#e7e4df;--ink:#141210;--panel:#fff;--line:#d4cfc8;--mute:#5b554e;--brick:#c8371e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px) max(16px,3vw) 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;margin-bottom:18px}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.go{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 22px;border:0;border-radius:10px;background:var(--brick);color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 2px 6px #0003}
+.go:hover{filter:brightness(1.08)}
+.go:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.go:disabled{opacity:.6;cursor:default}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.facts li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:15px}
+.map{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.map img{display:block;width:100%;height:auto}
+.note{margin:10px 0 0;color:var(--mute);font-size:14px}
+.err{margin:10px 0 0;color:var(--brick);font-weight:500}
+@media(max-width:600px){header{align-items:stretch}.go{width:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>31st Night: venue plan</h1>
+      <p class="sub">Hope Presby church grounds, 31 December 2026. Seating, stage, choir and band risers, LED screens and TVs, drawn on a drone photo at true scale.</p>
+    </div>
+    <button class="go" id="go" type="button">Walk through in 3D</button>
+  </header>
+  <ul class="facts" id="facts"></ul>
+  <a class="map" href="plan-map.jpg" aria-label="Open the seating map full size">
+    <img src="plan-map.jpg" width="2400" height="3395" alt="Seating map on the drone photo: main stage at the bottom, the Sing Band and Church Choir risers either side, the dancing space in front, then the seating blocks fanning out toward the church at the top.">
+  </a>
+  <p class="note" id="note">Tap the map to open it full size and zoom in. North is up. This is a view-only copy of the plan.</p>
+  <p class="err" id="err" hidden></p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id),go=$('go');
+let plan=null,busy=false;
+const fail=t=>{const e=$('err');e.textContent=t;e.hidden=false};
+fetch('layout.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(L=>{
+  plan=L;
+  const seats=L.items.filter(i=>i.placed&&i.type==='seats'),n=seats.reduce((a,i)=>a+i.chairs,0),res=seats.filter(i=>i.reserved).reduce((a,i)=>a+i.chairs,0);
+  const st=L.items.find(i=>i.type==='stage'&&i.placed),scr=L.items.filter(i=>i.placed&&(i.type==='led'||i.type==='tv'));
+  const f=[`<b>${n.toLocaleString()}</b> chairs in ${seats.length} blocks`,`<b>${res}</b> reserved for elders and ministers`];
+  if(st&&st.given)f.push(`Stage <b>${st.given[0]} × ${st.given[1]}</b> ft`);
+  const tvs=scr.filter(i=>i.type==='tv'&&/^TV\b/.test(i.label)).length,more=scr.filter(i=>i.type==='tv'&&!/^TV\b/.test(i.label)).map(i=>String(i.label).replace(/[&<>"']/g,''));
+  f.push(`<b>${scr.filter(i=>i.type==='led').length}</b> LED screens, <b>${tvs}</b> TVs${more.length?' and '+more.join(', '):''}`);
+  $('facts').innerHTML=f.map(t=>`<li>${t}</li>`).join('');
+  if(L.updated)$('note').textContent+=` Plan as saved on ${String(L.updated).replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/,(m,y,mo,d,t)=>`${+d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo-1]} ${y}, ${t}`)}.`;
+}).catch(()=>{go.disabled=true;fail('The plan data could not be loaded, so the 3D view is not available. Reload the page to try again.')});
+go.onclick=()=>{
+  if(!plan||busy)return;
+  const open=()=>{try{window.Walk3D.open(plan,go)}catch(e){console.error(e);fail('The 3D view could not start on this device.')}};
+  if(window.Walk3D)return open();
+  busy=true;go.textContent='Loading 3D…';
+  const s=document.createElement('script');s.src='walk3d.js';
+  s.onload=()=>{busy=false;go.textContent='Walk through in 3D';open()};
+  s.onerror=()=>{s.remove();busy=false;go.textContent='Walk through in 3D';fail('The 3D view did not load. Check the internet connection and try again.')};
+  document.head.appendChild(s);
+};
+}
+</script>
+</body>
+</html>
