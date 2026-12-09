@@ -298,8 +298,15 @@ function build() {
 }
 
 function fillViews() {
-  const s = st, sel = s.el.querySelector('#w3-go'), groups = {};
-  s.views.forEach((v, i) => (groups[v.grp] = groups[v.grp] || []).push(`<option value="${i}">${esc(v.name)}</option>`));
+  const s = st, sel = s.el.querySelector('#w3-go'), groups = {}, same = {};
+  // two places with one name (e.g. a riser behind each side of the stage): add west / east, or a number
+  s.views.forEach(v => (same[v.grp + '|' + v.name] = same[v.grp + '|' + v.name] || []).push(v));
+  for (const k in same) {
+    const list = same[k].sort((a, b) => a.x - b.x);
+    if (list.length === 2) { list[0].show = `${list[0].name} (west side)`; list[1].show = `${list[1].name} (east side)` }
+    else if (list.length > 2) list.forEach((v, i) => { v.show = `${v.name} ${i + 1}` });
+  }
+  s.views.forEach((v, i) => (groups[v.grp] = groups[v.grp] || []).push(`<option value="${i}">${esc(v.show || v.name)}</option>`));
   sel.innerHTML = `<option value="">Go to…</option><option value="home">Fly over the whole site</option>` +
     ['Stand on', 'Sit in a block', 'Look at a screen'].filter(g => groups[g]).map(g => `<optgroup label="${g}">${groups[g].join('')}</optgroup>`).join('');
 }
